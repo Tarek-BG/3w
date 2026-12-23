@@ -1,13 +1,15 @@
-<!DOCTYPE html>
+<!DOCTYPE html> 
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>M3U Playlist Editor - Complete Fields</title>
+    <!-- <link rel="stylesheet" href="https://ajax.aspnetcdn.com/ajax/jquery.ui/1.11.4/themes/redmond/jquery-ui.min.css"> -->
     <link rel="stylesheet" href="jquery-ui.min.css">
     <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.3.4/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/font-awesome/4.3.0/css/font-awesome.min.css">
+    <!-- <link rel="stylesheet" href="https://rawgit.com/free-jqgrid/jqGrid/master/css/ui.jqgrid.css"> -->
     <link rel="stylesheet" href="ui.jqgrid.css">
     <style>
         body { font-family: Arial, sans-serif; }
@@ -82,12 +84,15 @@
         }
     </style>
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
-    <script src="jquery-ui.min.js"></script>
+    <!-- <script src="https://ajax.aspnetcdn.com/ajax/jquery.ui/1.11.4/jquery-ui.min.js"></script> -->
+     <script src="jquery-ui.min.js"></script>
+    <!-- <script src="https://rawgit.com/free-jqgrid/jqGrid/master/js/i18n/grid.locale-en.js"></script> -->
     <script src="grid.locale-en.js"></script>    
     <script>
         $.jgrid = $.jgrid || {};
         $.jgrid.no_legacy_api = true;
     </script>
+    <!-- <script src="https://rawgit.com/free-jqgrid/jqGrid/master/js/jquery.jqgrid.src.js"></script> -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/free-jqgrid/4.15.5/jquery.jqgrid.src.js"></script>
     <script>
         //<![CDATA[
@@ -100,13 +105,6 @@
             {id: "4", duration: "3600", title: "Discovery Channel", tvgId: "", tvgName: "Discovery", tvgLogo: "", groupTitle: "Documentary", channelId: "", url: "", playlist: "", extgrp: "", album: "", artist: "", genre: "Science", selected: false},
             {id: "5", duration: "180", title: "Nature Documentary", tvgId: "natgeo.us", tvgName: "National Geographic", tvgLogo: "", groupTitle: "Documentary", channelId: "ng001", url: "http://example.com/natgeo", playlist: "Nature Collection", extgrp: "Documentaries", album: "Planet Earth", artist: "", genre: "Documentary", selected: false}
         ];
-        
-        // ===== Google Drive configuration =====
-        // Replace with your own values from https://console.developers.google.com/
-        var GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
-        var GOOGLE_API_KEY    = 'YOUR_GOOGLE_API_KEY';
-        var GOOGLE_SCOPES     = 'https://www.googleapis.com/auth/drive.readonly';
-        var GOOGLE_APP_ID     = 'YOUR_GOOGLE_APP_ID'; // optional, from Cloud Console
         
         function showMessage(message, type) {
             var $msg = $('#status-message');
@@ -296,125 +294,6 @@
             reader.readAsText(file);
         }
         
-        // ===== Google Drive loading =====
-        var googlePickerInited = false;
-
-        function loadGoogleDriveScripts(callback) {
-            if (googlePickerInited) { callback(); return; }
-            var script = document.createElement('script');
-            script.src = 'https://apis.google.com/js/api.js';
-            script.onload = function () {
-                gapi.load('picker', function () {
-                    googlePickerInited = true;
-                    callback();
-                });
-            };
-            script.onerror = function () {
-                showMessage('Failed to load Google API scripts', 'danger');
-            };
-            document.head.appendChild(script);
-        }
-
-        function openGoogleDrivePicker() {
-            if (GOOGLE_CLIENT_ID.indexOf('YOUR_') === 0) {
-                showMessage('Please configure GOOGLE_CLIENT_ID and GOOGLE_API_KEY in the script.', 'danger');
-                return;
-            }
-            loadGoogleDriveScripts(function () {
-                var token = gapi.auth.getToken && gapi.auth.getToken();
-                if (token) {
-                    showDrivePicker(token.access_token);
-                } else {
-                    gapi.auth.authorize(
-                        {
-                            'client_id': GOOGLE_CLIENT_ID,
-                            'scope': GOOGLE_SCOPES,
-                            'immediate': false
-                        },
-                        function (authResult) {
-                            if (authResult && !authResult.error) {
-                                showDrivePicker(authResult.access_token);
-                            } else {
-                                showMessage('Google authorization failed.', 'danger');
-                            }
-                        }
-                    );
-                }
-            });
-        }
-
-        function showDrivePicker(accessToken) {
-            var picker = new google.picker.PickerBuilder()
-                .addView(new google.picker.DocsView()
-                    .setIncludeFolders(true)
-                    .setMimeTypes('audio/x-mpegurl,application/x-mpegurl,text/plain,application/octet-stream'))
-                .addView(new google.picker.DocsUploadView())
-                .setOAuthToken(accessToken)
-                .setDeveloperKey(GOOGLE_API_KEY)
-                .setCallback(function (data) {
-                    if (data.action === google.picker.Action.PICKED) {
-                        var file = data.docs[0];
-                        downloadDriveFile(file.id, file.name, accessToken);
-                    } else if (data.action === google.picker.Action.CANCEL) {
-                        showMessage('Google Drive selection cancelled.', 'info');
-                    }
-                })
-                .build();
-            picker.setVisible(true);
-        }
-
-        function downloadDriveFile(fileId, fileName, accessToken) {
-            var url = 'https://www.googleapis.com/drive/v3/files/' + fileId + '?alt=media';
-            $.ajax({
-                url: url,
-                headers: { Authorization: 'Bearer ' + accessToken },
-                dataType: 'text',
-                success: function (m3uData) {
-                    var channels = parseM3U(m3uData);
-                    $grid.jqGrid('clearGridData');
-                    $grid.jqGrid('setGridParam', { data: channels });
-                    $grid.trigger('reloadGrid');
-                    setTimeout(function () {
-                        updateFilterDropdowns();
-                    }, 200);
-                    showMessage('Google Drive file loaded: ' + fileName + ' (' + channels.length + ' channels)', 'success');
-                },
-                error: function (xhr) {
-                    showMessage('Failed to download file from Google Drive: ' + xhr.statusText, 'danger');
-                }
-            });
-        }
-
-        // Optional: load from a shared public Drive link (no Picker / API key needed if file is public)
-        function loadPublicDriveUrl() {
-            var url = prompt('Paste a public Google Drive file URL (sharing must be "Anyone with the link"):');
-            if (!url) return;
-            var match = url.match(/[-\w]{25,}/);
-            if (!match) {
-                showMessage('Could not extract file ID from URL.', 'danger');
-                return;
-            }
-            var fileId = match[0];
-            var direct = 'https://drive.google.com/uc?export=download&id=' + fileId;
-            $.ajax({
-                url: direct,
-                dataType: 'text',
-                success: function (m3uData) {
-                    var channels = parseM3U(m3uData);
-                    $grid.jqGrid('clearGridData');
-                    $grid.jqGrid('setGridParam', { data: channels });
-                    $grid.trigger('reloadGrid');
-                    setTimeout(function () {
-                        updateFilterDropdowns();
-                    }, 200);
-                    showMessage('Google Drive file loaded (' + channels.length + ' channels)', 'success');
-                },
-                error: function (xhr) {
-                    showMessage('Failed to load file (check sharing permissions / CORS).', 'danger');
-                }
-            });
-        }
-        
         function saveData() {
             var gridData = $grid.jqGrid('getGridParam', 'data');
             var m3uContent = generateM3U(gridData);
@@ -481,7 +360,8 @@
                 datatype: "local",
                 colNames: ["","Duration", "Title", "TVG-ID", "TVG-Name", "TVG-Logo", "Group", "Channel-ID", "Playlist", "ExtGrp", "Album", "Artist", "Genre", "URL", "Select"],
                 colModel: [
-                    { name: "act", template: "actions", width: "120" },
+               { name: "act", template: "actions" ,width:"120",},//tarek
+
                     { 
                         name: "duration", 
                         width: 70, 
@@ -497,7 +377,10 @@
                         formatter: function(v) { return v || '<span class="empty-field">(empty)</span>'; },
                         search: true,
                         stype: 'select',
-                        searchoptions: { sopt: ['eq'], value: '' }
+                        searchoptions: {
+                            sopt: ['eq'],
+                            value: ''
+                        }
                     },
                     { 
                         name: "tvgId", 
@@ -513,7 +396,10 @@
                         formatter: function(v) { return v || '<span class="empty-field">(empty)</span>'; },
                         search: true,
                         stype: 'select',
-                        searchoptions: { sopt: ['eq'], value: '' }
+                        searchoptions: {
+                            sopt: ['eq'],
+                            value: ''
+                        }
                     },
                     { 
                         name: "tvgLogo", 
@@ -527,6 +413,7 @@
                             return '<span class="empty-field">(empty)</span>';
                         },
                         unformat: function(cellvalue, options, cell) {
+                            // Return just the URL, not the HTML
                             var rowData = $grid.jqGrid('getLocalRow', options.rowId);
                             return rowData.tvgLogo || '';
                         },
@@ -539,7 +426,10 @@
                         formatter: function(v) { return v || '<span class="empty-field">(empty)</span>'; },
                         search: true,
                         stype: 'select',
-                        searchoptions: { sopt: ['eq'], value: '' }
+                        searchoptions: {
+                            sopt: ['eq'],
+                            value: ''
+                        }
                     },
                     { 
                         name: "channelId", 
@@ -562,7 +452,10 @@
                         formatter: function(v) { return v || '<span class="empty-field">(empty)</span>'; },
                         search: true,
                         stype: 'select',
-                        searchoptions: { sopt: ['eq'], value: '' }
+                        searchoptions: {
+                            sopt: ['eq'],
+                            value: ''
+                        }
                     },
                     { 
                         name: "album", 
@@ -585,7 +478,10 @@
                         formatter: function(v) { return v || '<span class="empty-field">(empty)</span>'; },
                         search: true,
                         stype: 'select',
-                        searchoptions: { sopt: ['eq'], value: '' }
+                        searchoptions: {
+                            sopt: ['eq'],
+                            value: ''
+                        }
                     },
                     { 
                         name: "url", 
@@ -619,23 +515,26 @@
                 sortname: "title",
                 sortorder: "asc",
                 caption: "M3U Playlist Editor - Right-click row to edit, Click logo to play",
-                actionsNavOptions: {
-                    addUsericon: "fa-user-plus",
-                    addUsertitle: "Add user",
-                    deleteUsericon: "fa-user-times",
-                    deleteUsertitle: "Delete user",
-                    addToCarticon: "fa-cart-plus",
-                    addToCarttitle: "Add item to the cart",
-                    custom: [
-                        { action: "addUser", position: "first", onClick: function (options) { alert("Add user, rowid=" + options.rowid); } },
-                        { action: "addToCart", position: "first", onClick: function (options) { alert("Add to Cart, rowid=" + options.rowid); } },
-                        { action: "deleteUser", onClick: function (options) { alert("Delete user, rowid=" + options.rowid); } }
-                    ]
+
+         /**/   actionsNavOptions: {      //tarek
+                addUsericon: "fa-user-plus",
+                addUsertitle: "Add user",
+                deleteUsericon: "fa-user-times",
+                deleteUsertitle: "Delete user",
+                addToCarticon: "fa-cart-plus",
+                addToCarttitle: "Add item to the cart",
+                custom: [
+                    { action: "addUser", position: "first", onClick: function (options) { alert("Add user, rowid=" + options.rowid); } },
+                    { action: "addToCart", position: "first", onClick: function (options) { alert("Add to Cart, rowid=" + options.rowid); } },
+                    { action: "deleteUser", onClick: function (options) { alert("Delete user, rowid=" + options.rowid); } }
+                ]
                 },
+
                 height: 'auto',
                 shrinkToFit: false,
                 autowidth: true,
                 onCellSelect: function(rowid, iCol, cellcontent, e) {
+                    // Handle checkbox clicks
                     var cm = $grid.jqGrid('getGridParam', 'colModel');
                     if (cm[iCol].name === 'selected') {
                         var rowData = $grid.jqGrid('getLocalRow', rowid);
@@ -644,12 +543,14 @@
                     }
                 },
                 gridComplete: function() {
+                    // Handle logo clicks
                     $('.channel-logo').off('click').on('click', function(e) {
                         e.stopPropagation();
                         var rowid = $(this).data('rowid');
                         openStreamModal(rowid);
                     });
                     
+                    // Handle right-click for edit
                     $('#list tbody tr.jqgrow').off('contextmenu').on('contextmenu', function(e) {
                         e.preventDefault();
                         var rowid = $(this).attr('id');
@@ -669,12 +570,14 @@
                 }
             });
             
+            // Add filter toolbar
             $grid.jqGrid('filterToolbar', {
                 stringResult: true,
                 searchOnEnter: false,
                 defaultSearch: "cn"
             });
             
+            // Initialize dropdowns
             setTimeout(function() {
                 updateFilterDropdowns();
             }, 200);
@@ -684,8 +587,6 @@
             $('#saveBtn').click(saveData);
             $('#saveJsonBtn').click(saveAsJSON);
             $('#fileInput').change(handleFileSelect);
-            $('#googleDriveBtn').click(openGoogleDrivePicker);
-            $('#googleDriveUrlBtn').click(loadPublicDriveUrl);
             
             $('.stream-close').click(closeStreamModal);
             $('#streamModal').click(function(e) {
@@ -717,12 +618,6 @@
         </button>
         <button id="browseBtn" class="btn btn-primary">
             <i class="fa fa-folder-open"></i> Browse M3U File
-        </button>
-        <button id="googleDriveBtn" class="btn btn-danger">
-            <i class="fa fa-google"></i> Load from Google Drive
-        </button>
-        <button id="googleDriveUrlBtn" class="btn btn-default">
-            <i class="fa fa-link"></i> Load Public Drive URL
         </button>
         <button id="saveBtn" class="btn btn-success">
             <i class="fa fa-save"></i> Save M3U
